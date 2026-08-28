@@ -121,6 +121,44 @@ export function buildGateway(deps: GatewayDeps): FastifyInstance {
     return false;
   };
 
+  const requireAdmin = (req: FastifyRequest, reply: FastifyReply): boolean => {
+    const p = principalOf(req);
+    if (!p || !p.capabilities.includes("admin")) {
+      reply.code(403).send({ error: "admin capability required" });
+      return false;
+    }
+    return true;
+  };
+
+  app.get("/admin/overview", async (req, reply) => {
+    if (!requireAdmin(req, reply)) return;
+    const workers = await registry.list();
+    const sessionList = await sessions.list();
+    const byWorker: Record<string, number> = {};
+    for (const s of sessionList) byWorker[s.workerId] = (byWorker[s.workerId] ?? 0) + 1;
+    return reply.send({
+      workers: workers.map((w) => ({
+        id: w.id, address: w.address, tenant: w.tenant ?? "shared",
+        poolAvailable: w.poolAvailable, poolSize: w.poolSize,
+      })),
+      sessions: { total: sessionList.length, byWorker },
+      jobsQueued: jobQueue ? await jobQueue.depth() : 0,
+    });
+  });
+
+  app.get("/admin/sessions", async (req, reply) => {
+    if (!requireAdmin(req, reply)) return;
+    const now = Date.now();
+    const list = await sessions.list();
+    return reply.send(
+      list.map((s) => ({
+        id: s.id, workerId: s.workerId, owner: s.principalId,
+        ageMs: Math.max(0, now - s.createdAt),
+        expiresInMs: Math.max(0, s.expiresAt - now),
+      })),
+    );
+  });
+
   app.get("/healthz", async () => ({
     status: "ok",
     workers: (await registry.list()).length,
