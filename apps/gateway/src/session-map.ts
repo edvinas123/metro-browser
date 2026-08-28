@@ -1,13 +1,23 @@
+export interface SessionSummary {
+  id: string;
+  workerId: string;
+  principalId?: string;
+  createdAt: number;
+  expiresAt: number;
+}
+
 export interface SessionMap {
   set(sessionId: string, workerId: string, principalId?: string): Promise<void>;
   get(sessionId: string): Promise<string | undefined>;
   owner(sessionId: string): Promise<string | undefined>;
   delete(sessionId: string): Promise<void>;
+  list(): Promise<SessionSummary[]>;
 }
 
 interface Entry {
   workerId: string;
   principalId?: string;
+  createdAt: number;
   expiresAt: number;
 }
 
@@ -22,7 +32,8 @@ export class InMemorySessionMap implements SessionMap {
   }
 
   async set(sessionId: string, workerId: string, principalId?: string): Promise<void> {
-    this.entries.set(sessionId, { workerId, principalId, expiresAt: this.now() + this.ttlMs });
+    const now = this.now();
+    this.entries.set(sessionId, { workerId, principalId, createdAt: now, expiresAt: now + this.ttlMs });
   }
 
   async get(sessionId: string): Promise<string | undefined> {
@@ -47,5 +58,18 @@ export class InMemorySessionMap implements SessionMap {
 
   async delete(sessionId: string): Promise<void> {
     this.entries.delete(sessionId);
+  }
+
+  async list(): Promise<SessionSummary[]> {
+    const now = this.now();
+    const out: SessionSummary[] = [];
+    for (const [id, e] of this.entries) {
+      if (e.expiresAt <= now) {
+        this.entries.delete(id);
+        continue;
+      }
+      out.push({ id, workerId: e.workerId, principalId: e.principalId, createdAt: e.createdAt, expiresAt: e.expiresAt });
+    }
+    return out;
   }
 }
