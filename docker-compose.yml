@@ -1,0 +1,56 @@
+# Dev-only full stack for Metro Browser P2. Not used by the test suite.
+# Bring up: docker compose up --build
+services:
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  # minio is provisioned for the forthcoming S3 ArtifactStore; the current
+  # gateway uses an in-memory LocalArtifactStore and does not talk to minio yet.
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minio
+      MINIO_ROOT_PASSWORD: minio123
+    ports: ["9000:9000", "9001:9001"]
+
+  worker1:
+    build:
+      context: .
+      dockerfile: apps/browser-worker/Dockerfile
+    environment:
+      PORT: "4000"
+      REGISTRY_MODE: redis
+      REDIS_URL: redis://redis:6379
+      WORKER_ID: worker1
+      ADVERTISE_ADDR: http://worker1:4000
+      INTERNAL_TOKEN: dev-internal-token
+    depends_on: [redis]
+
+  worker2:
+    build:
+      context: .
+      dockerfile: apps/browser-worker/Dockerfile
+    environment:
+      PORT: "4000"
+      REGISTRY_MODE: redis
+      REDIS_URL: redis://redis:6379
+      WORKER_ID: worker2
+      ADVERTISE_ADDR: http://worker2:4000
+      INTERNAL_TOKEN: dev-internal-token
+    depends_on: [redis]
+
+  gateway:
+    build:
+      context: .
+      dockerfile: apps/gateway/Dockerfile
+    environment:
+      PORT: "3000"
+      REGISTRY_MODE: redis
+      REDIS_URL: redis://redis:6379
+      INTERNAL_TOKEN: dev-internal-token
+      API_KEYS: "dev:mb_dev_key:10:20"
+      PUBLIC_BASE_URL: http://localhost:3000
+    ports: ["3000:3000"]
+    depends_on: [redis, worker1, worker2]

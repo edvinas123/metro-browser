@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.env
+.env.*
+*.log
+settings.local.json
+CLAUDE.local.md
+
+# macOS
+.DS_Store

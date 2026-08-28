@@ -1,0 +1,9 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/shared" },
+    { "path": "./apps/browser-worker" },
+    { "path": "./apps/gateway" },
+    { "path": "./apps/mcp" }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@metro/browser-worker",
+  "version": "0.0.0",
+  "type": "module",
+  "main": "./src/server.ts",
+  "dependencies": {
+    "@fastify/websocket": "^10.0.1",
+    "@metro/shared": "*",
+    "@mozilla/readability": "^0.5.0",
+    "fastify": "^4.28.0",
+    "ioredis": "^5.4.1",
+    "linkedom": "^0.18.0",
+    "playwright": "^1.45.0",
+    "prom-client": "^15.1.0",
+    "turndown": "^7.2.0"
+  },
+  "devDependencies": {
+    "@types/turndown": "^5.0.4",
+    "@types/ws": "^8.5.0",
+    "ioredis-mock": "^8.9.0"
+  }
+}
