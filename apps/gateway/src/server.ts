@@ -11,7 +11,8 @@ import { CompositeAuthenticator, JwtVerifier, ApiKeyAuthenticator, type Authenti
 import { InMemoryKeyStore } from "./key-store.js";
 import { InMemoryQuotas } from "./quotas.js";
 import { LocalArtifactStore, type ArtifactStore } from "./artifact-store.js";
-import { S3ArtifactStore } from "./s3-artifact-store.js";
+// S3ArtifactStore is imported dynamically (only when ARTIFACT_STORE=s3) so the
+// AWS SDK stays off the default/local startup path — see below.
 
 export interface RunningGateway {
   port: number;
@@ -68,7 +69,10 @@ export async function startGateway(
   const artifactStore: ArtifactStore & { setBaseUrl(u: string): void } =
     config.artifactStore === "s3"
       ? await (async () => {
-          const { S3Client } = await import("@aws-sdk/client-s3");
+          const [{ S3Client }, { S3ArtifactStore }] = await Promise.all([
+            import("@aws-sdk/client-s3"),
+            import("./s3-artifact-store.js"),
+          ]);
           const client = new S3Client({
             region: config.s3Region,
             endpoint: config.s3Endpoint || undefined,
