@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyReply } from "fastify";
 import websocket from "@fastify/websocket";
+import fastifyStatic from "@fastify/static";
 import { WebSocket as WsClient } from "ws";
 import type { WorkerRegistry } from "@metro/shared";
 import { NoWorkerError, NoWorkersError, NoCapacityError, type Router } from "./router.js";
@@ -22,6 +25,7 @@ export interface GatewayDeps {
   quotas?: Quotas;
   artifactStore?: ArtifactStore;
   jobQueue?: JobQueue;
+  dashboardDir?: string;
 }
 
 interface WithPrincipal {
@@ -29,7 +33,7 @@ interface WithPrincipal {
 }
 
 export function buildGateway(deps: GatewayDeps): FastifyInstance {
-  const { router, registry, sessions, internalToken, authenticator, quotas, artifactStore, jobQueue } = deps;
+  const { router, registry, sessions, internalToken, authenticator, quotas, artifactStore, jobQueue, dashboardDir } = deps;
   const app = Fastify({ logger: false, forceCloseConnections: true });
 
   const metrics = createGatewayMetrics({
@@ -82,7 +86,7 @@ export function buildGateway(deps: GatewayDeps): FastifyInstance {
   if (authenticator) {
     app.addHook("onRequest", async (req, reply) => {
       const path = req.url.split("?")[0];
-      if (PUBLIC.has(path) || path.startsWith("/artifacts/")) return;
+      if (PUBLIC.has(path) || path.startsWith("/artifacts/") || path === "/ui" || path.startsWith("/ui/")) return;
       const principal = await authenticator.authenticate(req.headers.authorization);
       if (!principal) {
         if (isWsUpgrade(req)) {
@@ -421,6 +425,14 @@ export function buildGateway(deps: GatewayDeps): FastifyInstance {
       },
     );
   });
+
+  if (dashboardDir && existsSync(join(dashboardDir, "index.html"))) {
+    void app.register(fastifyStatic, { root: dashboardDir, prefix: "/ui/", redirect: true });
+  } else {
+    app.get("/ui/", async (_req, reply) =>
+      reply.code(503).send({ error: "dashboard not built", hint: "npm run build:ui" }),
+    );
+  }
 
   return app;
 }
