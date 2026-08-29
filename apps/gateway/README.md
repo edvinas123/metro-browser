@@ -73,6 +73,23 @@ p50/p95 latency, and error rate:
 Target scale is medium concurrency (10–100 concurrent). It is not part of the
 automated test suite.
 
+## Management dashboard
+
+A React dashboard (fleet overview, session list, request playground) is served
+at `/ui` when built. Build it with `npm run build:ui` from the repo root (writes
+`apps/dashboard/dist`); in `docker compose` it is built into the image
+automatically. The dashboard talks to the `/admin/*` and public API routes
+using an API key you paste into it (stored in `localStorage`, never sent
+anywhere but this gateway).
+
+An API key with the `admin` capability (5th `API_KEYS` segment) unlocks two
+read-only routes the dashboard uses:
+
+| Method | Path              | Auth        | Result                                   |
+|--------|-------------------|-------------|-------------------------------------------|
+| GET    | /admin/overview   | admin-only  | worker list + session/job totals          |
+| GET    | /admin/sessions   | admin-only  | flat list of active sessions, all workers |
+
 ## Request tracing
 
 Every request carries an `x-trace-id` (inbound header honored, else generated) that

@@ -39,6 +39,8 @@ fetches arbitrary URLs.
 - **MCP server** — Streamable-HTTP MCP with 7 browser tools for LLM clients.
 - **Observable** — Prometheus metrics, trace id propagated gateway→worker,
   structured JSON request logs.
+- **Management dashboard at `/ui`** — fleet overview, session list, and a
+  request playground, served straight from the gateway.
 
 ## Architecture
 
@@ -98,6 +100,11 @@ curl -s -X POST localhost:3000/screenshot \
 > The API key, internal token, and MinIO credentials in `docker-compose.yml` are
 > **dev-only placeholders**. Set your own for anything beyond local use.
 
+Once the stack is up, the management dashboard is at
+`http://localhost:3000/ui/` — sign in with an `admin`-capable key (e.g.
+`mb_admin_key` from `docker-compose.yml`) to see the fleet overview and
+session list.
+
 ## Local development (no containers)
 
 ```bash
@@ -108,6 +115,7 @@ npm run build            # tsc -b, all workspaces
 npm run dev:worker       # browser-worker on :4000
 npm run dev:gateway      # gateway on :3000
 npm run dev:mcp          # MCP server
+npm run dev:ui           # dashboard dev server (Vite, proxies to the gateway)
 ```
 
 A worker runs standalone (`REGISTRY_MODE=static`); the gateway needs Redis
@@ -181,7 +189,6 @@ Each module is testable in isolation with its dependencies mocked.
 Core P1–P5 shipped. Next up (see `docs/superpowers/`):
 
 - Concrete S3/MinIO `ArtifactStore` (design approved).
-- Management UI (dashboard over the gateway).
 - Redis-backed key/quota/session stores; reliable job queue.
 - Signed webhooks; MCP per-caller credential passthrough.
 
