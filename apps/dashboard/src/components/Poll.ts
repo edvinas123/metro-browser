@@ -1,21 +1,30 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 
 export function usePoll<T>(fn: () => Promise<T>, intervalMs: number) {
   const [data, setData] = useState<T | undefined>();
   const [error, setError] = useState<Error | undefined>();
+  // Guard against setState after unmount: an in-flight fn() can resolve after
+  // the component is gone (the interval clear alone doesn't cancel a pending call).
+  const mounted = useRef(true);
   const run = useCallback(async () => {
     try {
-      setData(await fn());
-      setError(undefined);
+      const next = await fn();
+      if (mounted.current) {
+        setData(next);
+        setError(undefined);
+      }
     } catch (e) {
-      setError(e as Error);
+      if (mounted.current) setError(e as Error);
     }
   }, [fn]);
   useEffect(() => {
-    let alive = true;
+    mounted.current = true;
     void run();
-    const t = setInterval(() => { if (alive) void run(); }, intervalMs);
-    return () => { alive = false; clearInterval(t); };
+    const t = setInterval(() => void run(), intervalMs);
+    return () => {
+      mounted.current = false;
+      clearInterval(t);
+    };
   }, [run, intervalMs]);
   return { data, error, refresh: run };
 }
