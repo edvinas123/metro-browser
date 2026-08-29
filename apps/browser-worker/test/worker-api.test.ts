@@ -224,6 +224,28 @@ describe("worker /scrape", () => {
       await p.close();
     }
   });
+
+  // A bot-protection challenge must be surfaced as an error, not a 200 with the
+  // "Just a moment..." interstitial masquerading as scraped content.
+  it("returns 502 interstitial for a challenge page", async () => {
+    const cfg = loadConfig({ POOL_SIZE: "1" });
+    const p = new BrowserPool({ poolSize: cfg.poolSize });
+    const s = new SessionManager(p, { sessionTtlMs: cfg.sessionTtlMs });
+    const app2 = buildServer({ config: cfg, pool: p, sessions: s });
+    try {
+      const res = await app2.inject({
+        method: "POST",
+        url: "/scrape",
+        payload: { url: "data:text/html,<title>Just a moment...</title><body><div class=cf-browser-verification></div></body>" },
+      });
+      expect(res.statusCode).toBe(502);
+      expect(res.json().error).toBe("interstitial");
+      expect(res.json().reason).toMatch(/challenge/);
+    } finally {
+      await app2.close();
+      await p.close();
+    }
+  });
 });
 
 describe("worker-api tenant", () => {

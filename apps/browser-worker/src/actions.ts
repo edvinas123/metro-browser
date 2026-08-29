@@ -22,11 +22,17 @@ export async function runAction(
     switch (action.type) {
       case "navigate": {
         if (opts.assertUrlAllowed) await opts.assertUrlAllowed(action.url);
-        await page.goto(action.url, {
+        const resp = await page.goto(action.url, {
           waitUntil: action.waitUntil ?? "load",
           timeout: opts.navTimeoutMs,
         });
-        return { ok: true, type: "navigate" };
+        // Surface the main-document response so callers can detect challenge
+        // interstitials (status/headers are discarded by Playwright otherwise).
+        return {
+          ok: true,
+          type: "navigate",
+          data: { status: resp?.status(), headers: resp?.headers() },
+        };
       }
       case "click": {
         await page.click(action.selector, { timeout: opts.navTimeoutMs });

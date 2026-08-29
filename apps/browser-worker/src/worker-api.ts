@@ -6,6 +6,7 @@ import { isAction, logLine, type WorkerConfig } from "@metro/shared";
 import type { BrowserPool } from "./browser-pool.js";
 import type { SessionManager } from "./session-mgr.js";
 import { runAction } from "./actions.js";
+import { looksLikeInterstitial } from "./interstitial.js";
 import type { WorkerMetrics } from "./metrics.js";
 import type { CdpBrowserManager } from "./cdp-browser.js";
 import { createUrlGuard } from "./net-guard.js";
@@ -160,12 +161,27 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       try {
         const nav = await runAction(context, { type: "navigate", url }, actionOpts());
         if (!nav.ok) return reply.code(502).send({ error: nav.error });
+        const navMeta = nav.data as
+          | { status?: number; headers?: Record<string, string | undefined> }
+          | undefined;
         const ex = await runAction(
           context,
           { type: "extract", selectors: req.body?.selectors, formats: req.body?.formats },
           actionOpts(),
         );
         if (!ex.ok) return reply.code(502).send({ error: ex.error });
+        const exData = ex.data as { title?: string; text?: string } | undefined;
+        // Do not report a bot-protection challenge (or an empty shell) as a
+        // successful scrape. 502 = upstream did not serve usable content.
+        const verdict = looksLikeInterstitial({
+          status: navMeta?.status,
+          headers: navMeta?.headers,
+          title: exData?.title,
+          text: exData?.text,
+        });
+        if (verdict.blocked) {
+          return reply.code(502).send({ error: "interstitial", reason: verdict.reason });
+        }
         return reply.code(200).send({ ok: true, data: ex.data });
       } finally {
         await pool.release(context);
