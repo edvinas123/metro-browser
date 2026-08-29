@@ -21,11 +21,18 @@ Full stack (redis discovery + 2 workers + minio):
 | GET    | /healthz             | no   | `{ status, workers }`           |
 | POST   | /sessions            | yes* | `{ id }` (429 on quota, 503)    |
 | POST   | /sessions/:id/action | yes* | `ActionResult`                  |
-| DELETE | /sessions/:id        | yes* | 204                             |
+| DELETE | /sessions/:id        | yes* | 204 (403 if not owner/admin)    |
 | POST   | /screenshot          | yes* | `{ url }` artifact URL          |
 | GET    | /artifacts/:id       | no   | artifact bytes (local store)    |
 
 \* Auth is enforced only when `JWT_SECRET` or `API_KEYS` is configured.
+
+`DELETE /sessions/:id` additionally requires the caller to be the session's
+owning principal or hold the `admin` capability; any other authenticated
+caller gets `403 { error: "not session owner" }`. An unknown/expired session
+id still returns a no-op 204 regardless of caller. When no authenticator is
+configured (auth off), sessions have no recorded owner and this check is
+skipped.
 
 ## Config (env)
 

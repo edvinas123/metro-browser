@@ -214,6 +214,15 @@ export function buildGateway(deps: GatewayDeps): FastifyInstance {
       return reply.code(204).send();
     }
     const owner = await sessions.owner(req.params.id);
+    const p = principalOf(req);
+    // Only the owning principal (or an admin) may terminate a known session.
+    // When auth is off there is no recorded owner, so this stays permissive.
+    if (owner !== undefined) {
+      const isAdmin = p?.capabilities.includes("admin") ?? false;
+      if (!isAdmin && p?.id !== owner) {
+        return reply.code(403).send({ error: "not session owner" });
+      }
+    }
     await proxyJson(worker.address, "DELETE", `/sessions/${req.params.id}`, undefined, internalToken, traceOf(req));
     await sessions.delete(req.params.id);
     if (quotas && owner) await quotas.releaseSession(owner);
