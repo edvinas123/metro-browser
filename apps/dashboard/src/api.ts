@@ -1,6 +1,11 @@
 import { getKey } from "./store";
 
-export class AuthError extends Error {}
+export class AuthError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AuthError";
+  }
+}
 
 export interface WorkerRow {
   id: string;
@@ -24,8 +29,13 @@ export interface SessionRow {
 export interface ScrapeResult {
   url: string;
   title: string;
-  text: string;
+  text?: string;
   markdown?: string;
+}
+
+interface ScrapeResponse {
+  ok: boolean;
+  data: ScrapeResult;
 }
 
 async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -54,6 +64,6 @@ export const listSessions = (): Promise<SessionRow[]> => req<SessionRow[]>("/adm
 export const killSession = (id: string): Promise<void> =>
   req<void>(`/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
 export const scrape = (url: string, format: "text" | "markdown"): Promise<ScrapeResult> =>
-  postJson<ScrapeResult>("/scrape", { url, format });
+  postJson<ScrapeResponse>("/scrape", { url, formats: [format] }).then((r) => r.data);
 export const screenshot = (url: string, fullPage: boolean): Promise<{ url: string }> =>
   postJson<{ url: string }>("/screenshot", { url, fullPage });
