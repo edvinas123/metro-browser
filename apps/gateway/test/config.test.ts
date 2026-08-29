@@ -61,3 +61,43 @@ describe("loadGatewayConfig auth/quota fields", () => {
     expect(c.apiKeys[0].tenant).toBeUndefined();
   });
 });
+
+describe("S3 artifact store config", () => {
+  it("defaults to the local store", () => {
+    const c = loadGatewayConfig({});
+    expect(c.artifactStore).toBe("local");
+    expect(c.s3Bucket).toBe("metro-artifacts");
+    expect(c.s3ForcePathStyle).toBe(false);
+  });
+
+  it("selects s3 and defaults path-style on when an endpoint is set", () => {
+    const c = loadGatewayConfig({
+      ARTIFACT_STORE: "s3",
+      S3_ENDPOINT: "http://minio:9000",
+      S3_ACCESS_KEY_ID: "k",
+      S3_SECRET_ACCESS_KEY: "s",
+    });
+    expect(c.artifactStore).toBe("s3");
+    expect(c.s3Endpoint).toBe("http://minio:9000");
+    expect(c.s3ForcePathStyle).toBe(true);
+  });
+
+  it("allows explicit S3_FORCE_PATH_STYLE override", () => {
+    const c = loadGatewayConfig({ ARTIFACT_STORE: "s3", S3_FORCE_PATH_STYLE: "false" });
+    expect(c.s3ForcePathStyle).toBe(false);
+  });
+
+  it("throws when s3 selected but bucket is empty", () => {
+    expect(() => loadGatewayConfig({ ARTIFACT_STORE: "s3", S3_BUCKET: "" })).toThrow(/S3_BUCKET/);
+  });
+
+  it("throws when an endpoint is set without credentials", () => {
+    expect(() => loadGatewayConfig({ ARTIFACT_STORE: "s3", S3_ENDPOINT: "http://minio:9000" })).toThrow(/credential/i);
+  });
+
+  it("allows s3 with no endpoint and no creds (AWS default chain)", () => {
+    const c = loadGatewayConfig({ ARTIFACT_STORE: "s3" });
+    expect(c.artifactStore).toBe("s3");
+    expect(c.s3Endpoint).toBe("");
+  });
+});
