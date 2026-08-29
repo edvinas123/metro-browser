@@ -12,15 +12,23 @@ export function App() {
 
   return (
     <div className="wrap">
-      <h1>Metro Browser — Console</h1>
-      <KeyBar onChange={() => setRev((r) => r + 1)} />
+      <header className="signalbar">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true" />
+          <h1>Metro Browser — Console</h1>
+        </div>
+        <KeyBar onChange={() => setRev((r) => r + 1)} />
+        <span className="live"><span className="beacon" aria-hidden="true" />Live</span>
+      </header>
+
       <nav className="tabs">
         {(["overview", "sessions", "playground"] as Tab[]).map((t) => (
           <button key={t} className={tab === t ? "active" : ""} onClick={() => setTab(t)}>
-            {t[0].toUpperCase() + t.slice(1)}
+            {t}
           </button>
         ))}
       </nav>
+
       <div key={rev}>
         {tab === "overview" && <Overview />}
         {tab === "sessions" && <Sessions />}

@@ -26,26 +26,26 @@ export function Playground() {
   };
 
   return (
-    <div>
-      <div className="form-row">
-        <label><input type="radio" checked={mode === "scrape"} onChange={() => setMode("scrape")} /> Scrape</label>
-        <label><input type="radio" checked={mode === "screenshot"} onChange={() => setMode("screenshot")} /> Screenshot</label>
+    <div className="dispatch">
+      <div className="seg">
+        <button className={mode === "scrape" ? "active" : ""} onClick={() => setMode("scrape")}>Scrape</button>
+        <button className={mode === "screenshot" ? "active" : ""} onClick={() => setMode("screenshot")}>Screenshot</button>
       </div>
       <div className="form-row">
-        <input type="text" style={{ flex: 1 }} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
+        <input className="url" type="text" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
         {mode === "scrape" ? (
           <select value={format} onChange={(e) => setFormat(e.target.value as "text" | "markdown")}>
             <option value="markdown">markdown</option>
             <option value="text">text</option>
           </select>
         ) : (
-          <label><input type="checkbox" checked={fullPage} onChange={(e) => setFullPage(e.target.checked)} /> full page</label>
+          <label className="opt"><input type="checkbox" checked={fullPage} onChange={(e) => setFullPage(e.target.checked)} /> full page</label>
         )}
-        <button className="primary" disabled={busy || !url} onClick={run}>{busy ? "Running…" : "Run"}</button>
+        <button className="primary" disabled={busy || !url} onClick={run}>{busy ? "Dispatching…" : "Run"}</button>
       </div>
-      {err && <p className="error">{err}</p>}
+      {err && <p className="note error">{err}</p>}
       {scrapeOut && <pre>{JSON.stringify(scrapeOut, null, 2)}</pre>}
-      {shotUrl && <img className="shot" src={shotUrl} alt="screenshot" />}
+      {shotUrl && <img className="shot" src={shotUrl} alt="screenshot result" />}
     </div>
   );
 }
