@@ -133,7 +133,7 @@ All non-public routes require `Authorization: Bearer <key-or-jwt>`.
 | POST | `/sessions` | Create a session |
 | POST | `/sessions/:id/action` | Run an action (navigate/click/type/read/screenshot/pdf/extract) |
 | DELETE | `/sessions/:id` | Close a session |
-| POST | `/scrape` | One-shot scrape → `{url,title,text,markdown}` |
+| POST | `/scrape` | One-shot scrape → `{ok,data:{url,title,text?,markdown?}}` |
 | POST | `/screenshot` | One-shot screenshot → artifact URL |
 | GET  | `/artifacts/:id` | Fetch a stored artifact (public) |
 | POST | `/jobs` | Enqueue an async job (screenshot/pdf) |
