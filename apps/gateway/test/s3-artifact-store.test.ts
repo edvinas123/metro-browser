@@ -93,4 +93,26 @@ describe("S3ArtifactStore", () => {
     const { id, url } = await store.put(Buffer.from("z"), "text/plain");
     expect(url).toBe(`http://new/artifacts/${id}`);
   });
+
+  it("get rethrows non-not-found errors (e.g. AccessDenied)", async () => {
+    const client = new StubClient(() => Object.assign(new Error("denied"), { name: "AccessDenied", $metadata: { httpStatusCode: 403 } }));
+    const store = new S3ArtifactStore({ client, bucket: "arts", baseUrl: "http://gw" });
+    await expect(store.get("44444444-4444-4444-4444-444444444444")).rejects.toThrow(/denied/);
+  });
+
+  it("ensureBucket rethrows a non-not-found HeadBucket error", async () => {
+    const client = new StubClient((name) =>
+      name === "HeadBucketCommand" ? Object.assign(new Error("forbidden"), { name: "Forbidden", $metadata: { httpStatusCode: 403 } }) : {},
+    );
+    const store = new S3ArtifactStore({ client, bucket: "arts", baseUrl: "http://gw" });
+    await expect(store.ensureBucket()).rejects.toThrow(/forbidden/);
+    expect(client.sent.map((c) => c.name)).toEqual(["HeadBucketCommand"]); // no create attempted
+  });
+
+  it("get converts a plain Uint8Array body (not a Buffer)", async () => {
+    const client = new StubClient(() => ({ Body: Uint8Array.from([120, 121]), ContentType: "text/plain" }));
+    const store = new S3ArtifactStore({ client, bucket: "arts", baseUrl: "http://gw" });
+    const art = await store.get("55555555-5555-5555-5555-555555555555");
+    expect(art).toEqual({ bytes: Buffer.from("xy"), contentType: "text/plain" });
+  });
 });
