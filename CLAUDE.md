@@ -80,7 +80,8 @@ Specs in `docs/superpowers/specs/`, plans in `docs/superpowers/plans/`.
 
 ## Deferred backlog (behind interfaces / documented; not yet built)
 
-- Concrete S3 `ArtifactStore` + job-result store (Redis blob today).
+- Concrete job-result store (Redis blob today). S3 `ArtifactStore` — done (gateway-served, config-selected via `ARTIFACT_STORE=s3`).
+- Presigned-direct artifact URLs + routing async job results to S3 (S3 store is gateway-served today; job results still in `RedisJobQueue`).
 - Redis-backed `KeyStore` / `Quotas` / `SessionMap` (in-memory today).
 - Reliable job queue (RPOP is at-most-once); per-tenant job queues.
 - IP-pinning forward proxy for full DNS-rebinding + CDP-navigation SSRF coverage.

@@ -10,7 +10,9 @@ import { buildGateway } from "./gateway-api.js";
 import { CompositeAuthenticator, JwtVerifier, ApiKeyAuthenticator, type Authenticator } from "./auth.js";
 import { InMemoryKeyStore } from "./key-store.js";
 import { InMemoryQuotas } from "./quotas.js";
-import { LocalArtifactStore } from "./artifact-store.js";
+import { LocalArtifactStore, type ArtifactStore } from "./artifact-store.js";
+// S3ArtifactStore is imported dynamically (only when ARTIFACT_STORE=s3) so the
+// AWS SDK stays off the default/local startup path — see below.
 
 export interface RunningGateway {
   port: number;
@@ -64,7 +66,26 @@ export async function startGateway(
   }
   const quotas = new InMemoryQuotas();
   const provisionalBase = config.publicBaseUrl || `http://127.0.0.1:${config.port}`;
-  const artifactStore = new LocalArtifactStore(provisionalBase);
+  const artifactStore: ArtifactStore & { setBaseUrl(u: string): void } =
+    config.artifactStore === "s3"
+      ? await (async () => {
+          const [{ S3Client }, { S3ArtifactStore }] = await Promise.all([
+            import("@aws-sdk/client-s3"),
+            import("./s3-artifact-store.js"),
+          ]);
+          const client = new S3Client({
+            region: config.s3Region,
+            endpoint: config.s3Endpoint || undefined,
+            forcePathStyle: config.s3ForcePathStyle,
+            credentials: config.s3AccessKeyId
+              ? { accessKeyId: config.s3AccessKeyId, secretAccessKey: config.s3SecretAccessKey }
+              : undefined,
+          });
+          const store = new S3ArtifactStore({ client, bucket: config.s3Bucket, baseUrl: provisionalBase });
+          await store.ensureBucket();
+          return store;
+        })()
+      : new LocalArtifactStore(provisionalBase);
 
   const dashboardDir = fileURLToPath(new URL("../../dashboard/dist", import.meta.url));
 

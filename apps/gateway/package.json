@@ -4,6 +4,7 @@
   "type": "module",
   "main": "./src/server.ts",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1121.0",
     "@fastify/static": "^7.0.4",
     "@fastify/websocket": "^10.0.1",
     "@metro/shared": "*",

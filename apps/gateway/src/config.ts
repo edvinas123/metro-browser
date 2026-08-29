@@ -13,6 +13,13 @@ export interface GatewayConfig {
   defaultMaxConcurrent: number;
   defaultRps: number;
   publicBaseUrl: string;
+  artifactStore: "local" | "s3";
+  s3Bucket: string;
+  s3Endpoint: string;
+  s3Region: string;
+  s3AccessKeyId: string;
+  s3SecretAccessKey: string;
+  s3ForcePathStyle: boolean;
 }
 
 function num(env: Env, key: string, def: number): number {
@@ -46,6 +53,21 @@ export function loadGatewayConfig(env: Env = process.env): GatewayConfig {
     .split(",")
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
+  const artifactStore = env.ARTIFACT_STORE === "s3" ? "s3" : "local";
+  const s3Bucket = env.S3_BUCKET ?? "metro-artifacts";
+  const s3Endpoint = env.S3_ENDPOINT ?? "";
+  const s3AccessKeyId = env.S3_ACCESS_KEY_ID ?? "";
+  const s3SecretAccessKey = env.S3_SECRET_ACCESS_KEY ?? "";
+  const s3ForcePathStyle =
+    env.S3_FORCE_PATH_STYLE !== undefined && env.S3_FORCE_PATH_STYLE !== ""
+      ? env.S3_FORCE_PATH_STYLE === "true"
+      : s3Endpoint !== "";
+  if (artifactStore === "s3") {
+    if (!s3Bucket) throw new Error("ARTIFACT_STORE=s3 requires S3_BUCKET");
+    if (s3Endpoint && (!s3AccessKeyId || !s3SecretAccessKey)) {
+      throw new Error("S3_ENDPOINT requires S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY (credentials)");
+    }
+  }
   return {
     host: env.HOST ?? "0.0.0.0",
     port: num(env, "PORT", 3000),
@@ -59,5 +81,12 @@ export function loadGatewayConfig(env: Env = process.env): GatewayConfig {
     defaultMaxConcurrent: num(env, "DEFAULT_MAX_CONCURRENT", 10),
     defaultRps: num(env, "DEFAULT_RPS", 20),
     publicBaseUrl: env.PUBLIC_BASE_URL ?? "",
+    artifactStore,
+    s3Bucket,
+    s3Endpoint,
+    s3Region: env.S3_REGION ?? "us-east-1",
+    s3AccessKeyId,
+    s3SecretAccessKey,
+    s3ForcePathStyle,
   };
 }

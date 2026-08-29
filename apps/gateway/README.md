@@ -50,12 +50,37 @@ skipped.
 | PUBLIC_BASE_URL        | (empty)              | base URL used in artifact URLs             |
 | SESSION_TTL_MS         | 60000                | session-to-worker pin TTL                  |
 
+## Artifact store
+
+By default artifacts are held in gateway memory (`LocalArtifactStore`) and
+served at `GET /artifacts/:id`. Set `ARTIFACT_STORE=s3` to persist them to an
+S3-compatible store instead:
+
+| Var                   | Default          | Meaning                                              |
+|-----------------------|------------------|-------------------------------------------------------|
+| ARTIFACT_STORE        | local            | `local` or `s3`                                       |
+| S3_BUCKET             | metro-artifacts  | bucket name (created on startup if missing)           |
+| S3_ENDPOINT           | (empty)          | e.g. `http://minio:9000` for MinIO; omit for real AWS |
+| S3_REGION             | us-east-1        | AWS region                                            |
+| S3_ACCESS_KEY_ID      | (empty)          | credentials                                           |
+| S3_SECRET_ACCESS_KEY  | (empty)          | credentials                                           |
+| S3_FORCE_PATH_STYLE   | true if endpoint set | path-style addressing; required for MinIO         |
+
+The URL shape is unchanged (`/artifacts/:id`, gateway-served); the bucket is
+auto-created on startup. Validation: with `ARTIFACT_STORE=s3`, `S3_BUCKET`
+must be non-empty, and setting `S3_ENDPOINT` requires both credentials.
+
+Run the gated integration test locally against a real MinIO:
+
+    docker compose up -d minio
+    S3_ENDPOINT=http://localhost:9000 S3_ACCESS_KEY_ID=minio \
+      S3_SECRET_ACCESS_KEY=minio123 S3_BUCKET=metro-artifacts-test \
+      npm test -- s3-artifact-store.integration
+
 ## Notes
 
-The S3 artifact backend is a planned follow-up; P2b ships an in-gateway
-`LocalArtifactStore` served at `/artifacts/:id`. Auth uses an in-memory API-key
-store seeded from `API_KEYS`; a redis-backed key store and key-management flow
-are later work.
+Auth uses an in-memory API-key store seeded from `API_KEYS`; a redis-backed
+key store and key-management flow are later work.
 
 Session ids are bearer capabilities: any caller presenting a valid credential can
 act on a session id it knows. Per-tenant session isolation is deferred to P5.
