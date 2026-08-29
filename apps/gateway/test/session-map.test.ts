@@ -27,3 +27,21 @@ describe("InMemorySessionMap", () => {
     expect(await map.owner("s1")).toBeUndefined();
   });
 });
+
+describe("InMemorySessionMap.list", () => {
+  it("returns live entries with createdAt/expiresAt and prunes expired", async () => {
+    let now = 1000;
+    const map = new InMemorySessionMap(5000, () => now);
+    await map.set("a", "worker1", "alice");
+    await map.set("b", "worker2");
+    const live = await map.list();
+    expect(live).toHaveLength(2);
+    const a = live.find((s) => s.id === "a")!;
+    expect(a).toMatchObject({ id: "a", workerId: "worker1", principalId: "alice" });
+    expect(a.createdAt).toBe(1000);
+    expect(a.expiresAt).toBe(6000);
+
+    now = 7000; // past ttl for both
+    expect(await map.list()).toHaveLength(0);
+  });
+});

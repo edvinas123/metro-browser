@@ -4,6 +4,7 @@
   "type": "module",
   "main": "./src/server.ts",
   "dependencies": {
+    "@fastify/static": "^7.0.4",
     "@fastify/websocket": "^10.0.1",
     "@metro/shared": "*",
     "fastify": "^4.28.0",

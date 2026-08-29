@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import type { WorkerRegistry } from "@metro/shared";
 import { RedisJobQueue, type JobQueue } from "@metro/shared";
 import { loadGatewayConfig } from "./config.js";
@@ -65,6 +66,8 @@ export async function startGateway(
   const provisionalBase = config.publicBaseUrl || `http://127.0.0.1:${config.port}`;
   const artifactStore = new LocalArtifactStore(provisionalBase);
 
+  const dashboardDir = fileURLToPath(new URL("../../dashboard/dist", import.meta.url));
+
   const app = buildGateway({
     router,
     registry,
@@ -74,6 +77,7 @@ export async function startGateway(
     quotas,
     artifactStore,
     jobQueue,
+    dashboardDir,
   });
 
   await app.listen({ host: config.host, port: config.port });

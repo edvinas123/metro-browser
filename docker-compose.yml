@@ -50,7 +50,7 @@ services:
       REGISTRY_MODE: redis
       REDIS_URL: redis://redis:6379
       INTERNAL_TOKEN: dev-internal-token
-      API_KEYS: "dev:mb_dev_key:10:20"
+      API_KEYS: "dev:mb_dev_key:10:20;admin:mb_admin_key:10:20:admin"
       PUBLIC_BASE_URL: http://localhost:3000
     ports: ["3000:3000"]
     depends_on: [redis, worker1, worker2]

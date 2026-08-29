@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyReply } from "fastify";
 import websocket from "@fastify/websocket";
+import fastifyStatic from "@fastify/static";
 import { WebSocket as WsClient } from "ws";
 import type { WorkerRegistry } from "@metro/shared";
 import { NoWorkerError, NoWorkersError, NoCapacityError, type Router } from "./router.js";
@@ -22,6 +25,7 @@ export interface GatewayDeps {
   quotas?: Quotas;
   artifactStore?: ArtifactStore;
   jobQueue?: JobQueue;
+  dashboardDir?: string;
 }
 
 interface WithPrincipal {
@@ -29,7 +33,7 @@ interface WithPrincipal {
 }
 
 export function buildGateway(deps: GatewayDeps): FastifyInstance {
-  const { router, registry, sessions, internalToken, authenticator, quotas, artifactStore, jobQueue } = deps;
+  const { router, registry, sessions, internalToken, authenticator, quotas, artifactStore, jobQueue, dashboardDir } = deps;
   const app = Fastify({ logger: false, forceCloseConnections: true });
 
   const metrics = createGatewayMetrics({
@@ -82,7 +86,7 @@ export function buildGateway(deps: GatewayDeps): FastifyInstance {
   if (authenticator) {
     app.addHook("onRequest", async (req, reply) => {
       const path = req.url.split("?")[0];
-      if (PUBLIC.has(path) || path.startsWith("/artifacts/")) return;
+      if (PUBLIC.has(path) || path.startsWith("/artifacts/") || path === "/ui" || path.startsWith("/ui/")) return;
       const principal = await authenticator.authenticate(req.headers.authorization);
       if (!principal) {
         if (isWsUpgrade(req)) {
@@ -120,6 +124,44 @@ export function buildGateway(deps: GatewayDeps): FastifyInstance {
     }
     return false;
   };
+
+  const requireAdmin = (req: FastifyRequest, reply: FastifyReply): boolean => {
+    const p = principalOf(req);
+    if (!p || !p.capabilities.includes("admin")) {
+      reply.code(403).send({ error: "admin capability required" });
+      return false;
+    }
+    return true;
+  };
+
+  app.get("/admin/overview", async (req, reply) => {
+    if (!requireAdmin(req, reply)) return;
+    const workers = await registry.list();
+    const sessionList = await sessions.list();
+    const byWorker: Record<string, number> = {};
+    for (const s of sessionList) byWorker[s.workerId] = (byWorker[s.workerId] ?? 0) + 1;
+    return reply.send({
+      workers: workers.map((w) => ({
+        id: w.id, address: w.address, tenant: w.tenant ?? "shared",
+        poolAvailable: w.poolAvailable, poolSize: w.poolSize,
+      })),
+      sessions: { total: sessionList.length, byWorker },
+      jobsQueued: jobQueue ? await jobQueue.depth() : 0,
+    });
+  });
+
+  app.get("/admin/sessions", async (req, reply) => {
+    if (!requireAdmin(req, reply)) return;
+    const now = Date.now();
+    const list = await sessions.list();
+    return reply.send(
+      list.map((s) => ({
+        id: s.id, workerId: s.workerId, owner: s.principalId,
+        ageMs: Math.max(0, now - s.createdAt),
+        expiresInMs: Math.max(0, s.expiresAt - now),
+      })),
+    );
+  });
 
   app.get("/healthz", async () => ({
     status: "ok",
@@ -383,6 +425,18 @@ export function buildGateway(deps: GatewayDeps): FastifyInstance {
       },
     );
   });
+
+  // @fastify/static's redirect option is a no-op when the prefix already ends
+  // in "/"; register the bare-path redirect explicitly so /ui → /ui/ works.
+  app.get("/ui", async (_req, reply) => reply.code(301).redirect("/ui/"));
+
+  if (dashboardDir && existsSync(join(dashboardDir, "index.html"))) {
+    void app.register(fastifyStatic, { root: dashboardDir, prefix: "/ui/" });
+  } else {
+    app.get("/ui/", async (_req, reply) =>
+      reply.code(503).send({ error: "dashboard not built", hint: "npm run build:ui" }),
+    );
+  }
 
   return app;
 }

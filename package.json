@@ -10,7 +10,9 @@
     "test:watch": "vitest",
     "dev:worker": "tsx watch apps/browser-worker/src/server.ts",
     "dev:gateway": "tsx watch apps/gateway/src/server.ts",
-    "dev:mcp": "tsx watch apps/mcp/src/server.ts"
+    "dev:mcp": "tsx watch apps/mcp/src/server.ts",
+    "build:ui": "npm --workspace @metro/dashboard run build",
+    "dev:ui": "npm --workspace @metro/dashboard run dev"
   },
   "devDependencies": {
     "typescript": "^5.5.0",
