@@ -426,8 +426,12 @@ export function buildGateway(deps: GatewayDeps): FastifyInstance {
     );
   });
 
+  // @fastify/static's redirect option is a no-op when the prefix already ends
+  // in "/"; register the bare-path redirect explicitly so /ui → /ui/ works.
+  app.get("/ui", async (_req, reply) => reply.code(301).redirect("/ui/"));
+
   if (dashboardDir && existsSync(join(dashboardDir, "index.html"))) {
-    void app.register(fastifyStatic, { root: dashboardDir, prefix: "/ui/", redirect: true });
+    void app.register(fastifyStatic, { root: dashboardDir, prefix: "/ui/" });
   } else {
     app.get("/ui/", async (_req, reply) =>
       reply.code(503).send({ error: "dashboard not built", hint: "npm run build:ui" }),
