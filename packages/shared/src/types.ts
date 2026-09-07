@@ -47,6 +47,8 @@ export interface WorkerConfig {
   ssrfDenyHosts: string[];
   ssrfAllowHosts: string[];
   workerTenant: string;
+  robotsEnforce: boolean;
+  robotsUserAgent: string;
 }
 
 const ACTION_TYPES: ReadonlySet<string> = new Set([

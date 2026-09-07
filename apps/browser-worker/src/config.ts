@@ -53,5 +53,7 @@ export function loadConfig(env: Env = process.env): WorkerConfig {
     ssrfDenyHosts: list(env, "SSRF_DENY_HOSTS"),
     ssrfAllowHosts: list(env, "SSRF_ALLOW_HOSTS"),
     workerTenant: env.WORKER_TENANT ?? "",
+    robotsEnforce: env.ROBOTS_ENFORCE === "true",
+    robotsUserAgent: env.ROBOTS_UA ?? "MetroBrowser",
   };
 }

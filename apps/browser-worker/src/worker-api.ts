@@ -10,6 +10,7 @@ import { looksLikeInterstitial } from "./interstitial.js";
 import type { WorkerMetrics } from "./metrics.js";
 import type { CdpBrowserManager } from "./cdp-browser.js";
 import { createUrlGuard } from "./net-guard.js";
+import { createRobotsGuard } from "./robots-guard.js";
 
 export interface ServerDeps {
   config: WorkerConfig;
@@ -51,6 +52,9 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     navTimeoutMs: config.navTimeoutMs,
     assertUrlAllowed: (url: string) => urlGuard.assertAllowed(url),
   });
+  const robotsGuard = config.robotsEnforce
+    ? createRobotsGuard({ userAgent: config.robotsUserAgent })
+    : undefined;
 
   if (config.internalToken) {
     app.addHook("onRequest", async (req, reply) => {
@@ -150,6 +154,17 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       const url = req.body?.url;
       if (typeof url !== "string" || url.length === 0) {
         return reply.code(400).send({ error: "url required" });
+      }
+      // Respect the target's robots.txt before spending a browser context.
+      if (robotsGuard) {
+        const robots = await robotsGuard.check(url);
+        if (!robots.allowed) {
+          return reply.code(403).send({
+            error: "robots_disallow",
+            matchedAgent: robots.matchedAgent,
+            rule: robots.matchedRule,
+          });
+        }
       }
       let context;
       try {

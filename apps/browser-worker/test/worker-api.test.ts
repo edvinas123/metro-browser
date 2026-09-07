@@ -225,6 +225,26 @@ describe("worker /scrape", () => {
     }
   });
 
+  // With robots enforcement on, a data: URL has no host/robots.txt and must
+  // pass straight through (the guard no-ops on non-http(s) URLs).
+  it("robots enforcement does not block data: URLs", async () => {
+    const cfg = loadConfig({ POOL_SIZE: "1", ROBOTS_ENFORCE: "true" });
+    const p = new BrowserPool({ poolSize: cfg.poolSize });
+    const s = new SessionManager(p, { sessionTtlMs: cfg.sessionTtlMs });
+    const app2 = buildServer({ config: cfg, pool: p, sessions: s });
+    try {
+      const res = await app2.inject({
+        method: "POST",
+        url: "/scrape",
+        payload: { url: "data:text/html,<title>S</title><body><h1>ok</h1></body>" },
+      });
+      expect(res.statusCode).toBe(200);
+    } finally {
+      await app2.close();
+      await p.close();
+    }
+  });
+
   // A bot-protection challenge must be surfaced as an error, not a 200 with the
   // "Just a moment..." interstitial masquerading as scraped content.
   it("returns 502 interstitial for a challenge page", async () => {
