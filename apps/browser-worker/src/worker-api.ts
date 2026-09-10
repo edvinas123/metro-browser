@@ -6,9 +6,11 @@ import { isAction, logLine, type WorkerConfig } from "@metro/shared";
 import type { BrowserPool } from "./browser-pool.js";
 import type { SessionManager } from "./session-mgr.js";
 import { runAction } from "./actions.js";
+import { looksLikeInterstitial } from "./interstitial.js";
 import type { WorkerMetrics } from "./metrics.js";
 import type { CdpBrowserManager } from "./cdp-browser.js";
 import { createUrlGuard } from "./net-guard.js";
+import { createRobotsGuard } from "./robots-guard.js";
 
 export interface ServerDeps {
   config: WorkerConfig;
@@ -50,6 +52,9 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     navTimeoutMs: config.navTimeoutMs,
     assertUrlAllowed: (url: string) => urlGuard.assertAllowed(url),
   });
+  const robotsGuard = config.robotsEnforce
+    ? createRobotsGuard({ userAgent: config.robotsUserAgent })
+    : undefined;
 
   if (config.internalToken) {
     app.addHook("onRequest", async (req, reply) => {
@@ -150,6 +155,32 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       if (typeof url !== "string" || url.length === 0) {
         return reply.code(400).send({ error: "url required" });
       }
+      // Respect the target's robots.txt before spending a browser context.
+      if (robotsGuard) {
+        const robots = await robotsGuard.check(url);
+        // Audit every decision that actually consulted a robots.txt. `fetched`
+        // is false for data:/about: (no host) — nothing to audit there.
+        if (robots.fetched) {
+          logLine({
+            t: robots.allowed ? "robots.check" : "robots.block",
+            app: "worker",
+            traceId: (req.headers["x-trace-id"] as string) || "",
+            url,
+            ua: config.robotsUserAgent,
+            verdict: robots.allowed ? "allowed" : "disallowed",
+            matchedAgent: robots.matchedAgent,
+            rule: robots.matchedRule ?? null,
+            crawlDelay: robots.crawlDelay ?? null,
+          });
+        }
+        if (!robots.allowed) {
+          return reply.code(403).send({
+            error: "robots_disallow",
+            matchedAgent: robots.matchedAgent,
+            rule: robots.matchedRule,
+          });
+        }
+      }
       let context;
       try {
         context = await pool.acquire();
@@ -160,12 +191,27 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       try {
         const nav = await runAction(context, { type: "navigate", url }, actionOpts());
         if (!nav.ok) return reply.code(502).send({ error: nav.error });
+        const navMeta = nav.data as
+          | { status?: number; headers?: Record<string, string | undefined> }
+          | undefined;
         const ex = await runAction(
           context,
           { type: "extract", selectors: req.body?.selectors, formats: req.body?.formats },
           actionOpts(),
         );
         if (!ex.ok) return reply.code(502).send({ error: ex.error });
+        const exData = ex.data as { title?: string; text?: string } | undefined;
+        // Do not report a bot-protection challenge (or an empty shell) as a
+        // successful scrape. 502 = upstream did not serve usable content.
+        const verdict = looksLikeInterstitial({
+          status: navMeta?.status,
+          headers: navMeta?.headers,
+          title: exData?.title,
+          text: exData?.text,
+        });
+        if (verdict.blocked) {
+          return reply.code(502).send({ error: "interstitial", reason: verdict.reason });
+        }
         return reply.code(200).send({ ok: true, data: ex.data });
       } finally {
         await pool.release(context);
