@@ -158,6 +158,21 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       // Respect the target's robots.txt before spending a browser context.
       if (robotsGuard) {
         const robots = await robotsGuard.check(url);
+        // Audit every decision that actually consulted a robots.txt. `fetched`
+        // is false for data:/about: (no host) — nothing to audit there.
+        if (robots.fetched) {
+          logLine({
+            t: robots.allowed ? "robots.check" : "robots.block",
+            app: "worker",
+            traceId: (req.headers["x-trace-id"] as string) || "",
+            url,
+            ua: config.robotsUserAgent,
+            verdict: robots.allowed ? "allowed" : "disallowed",
+            matchedAgent: robots.matchedAgent,
+            rule: robots.matchedRule ?? null,
+            crawlDelay: robots.crawlDelay ?? null,
+          });
+        }
         if (!robots.allowed) {
           return reply.code(403).send({
             error: "robots_disallow",
